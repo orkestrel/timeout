@@ -7,7 +7,15 @@ import type {
 	StateScenario,
 	StateTransition,
 } from '@orkestrel/test'
-import { resolveRoot, waitForDelay } from '@orkestrel/test'
+import {
+	appendMatrixConflict,
+	dropMatrixRow,
+	replaceMatrixOutcome,
+	replaceMatrixRow,
+	replaceMatrixWhy,
+	resolveRoot,
+	waitForDelay,
+} from '@orkestrel/test'
 import { readMatrix } from '@orkestrel/test/server'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -544,70 +552,33 @@ export function buildTimeoutNegativeControls(matrix: Matrix): {
 		throw new Error('Timeout matrix must contain rows to build negative controls')
 	}
 
-	const conflict: Matrix = {
-		...matrix,
-		rows: [
-			...matrix.rows,
-			{
-				...firstRow,
-				id: 'timeout-999',
-				outcomes: firstRow.outcomes.map((outcome) =>
-					outcome.key === 'to' ? { key: 'to', value: 'idle' } : outcome,
-				),
-				why: 'Planted conflict control.',
-			},
-		],
-	}
+	const conflict = replaceMatrixWhy(
+		appendMatrixConflict(matrix, firstRow.id, 'to', 'idle'),
+		`${matrix.scope}-999`,
+		'Planted conflict control.',
+	)
 
-	const missingTransition: Matrix = {
-		...matrix,
-		rows: matrix.rows.filter((row) => row.id !== 'timeout-7'),
-	}
+	const missingTransition = dropMatrixRow(matrix, 'timeout-7')
 
-	const terminalExit: Matrix = {
-		...matrix,
-		rows: matrix.rows.map((row) =>
-			row.id === lastRow.id
-				? {
-						...row,
-						outcomes: row.outcomes.map((outcome) =>
-							outcome.key === 'to' ? { key: 'to', value: 'idle' } : outcome,
-						),
-					}
-				: row,
-		),
-	}
+	const terminalExit = replaceMatrixOutcome(matrix, lastRow.id, 'to', 'idle')
 
-	const unreachable: Matrix = {
-		...matrix,
-		rows: matrix.rows.map((row) =>
-			row.id === 'timeout-9' || row.id === 'timeout-10'
-				? {
-						...row,
-						outcomes: row.outcomes.map((outcome) =>
-							outcome.key === 'to' ? { key: 'to', value: 'armed' } : outcome,
-						),
-					}
-				: row,
-		),
-	}
+	const unreachable = replaceMatrixOutcome(
+		replaceMatrixOutcome(matrix, 'timeout-9', 'to', 'armed'),
+		'timeout-10',
+		'to',
+		'armed',
+	)
 
-	const ungroundedProse: Matrix = {
-		...matrix,
-		rows: [
-			...matrix.rows.slice(0, -1),
-			{
-				...lastRow,
-				checks: [{ field: 'zeroMs', comparison: 'equals', value: false }],
-				why: 'Parent abort occurs without checking from or event.',
-			},
-		],
-	}
+	const ungroundedProse = replaceMatrixWhy(
+		replaceMatrixRow(matrix, lastRow.id, (row) => ({
+			...row,
+			checks: [{ field: 'zeroMs', comparison: 'equals', value: false }],
+		})),
+		lastRow.id,
+		'Parent abort occurs without checking from or event.',
+	)
 
-	const droppedRow: Matrix = {
-		...matrix,
-		rows: matrix.rows.slice(0, -1),
-	}
+	const droppedRow = dropMatrixRow(matrix, lastRow.id)
 
 	return {
 		conflict,
