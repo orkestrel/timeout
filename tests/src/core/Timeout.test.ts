@@ -92,7 +92,7 @@ describe('Timeout lifecycle', () => {
 		expect(timeout.signal.aborted).toBe(true)
 	})
 
-	it('clear cancels without aborting and remains safe while idle', async () => {
+	it('cancels on clear without aborting and remains safe while idle', async () => {
 		const timeout = new Timeout({ ms: MS })
 		const initial = timeout.signal
 		const fired = createRecorder<readonly []>()
@@ -110,7 +110,7 @@ describe('Timeout lifecycle', () => {
 		expect(fired.count).toBe(0)
 	})
 
-	it('heavy synchronous start and clear churn leaves no delayed expiry', async () => {
+	it('leaves no delayed expiry after heavy synchronous start and clear churn', async () => {
 		const timeout = new Timeout({ ms: MS })
 		const fired = createRecorder<readonly []>()
 		timeout.signal.addEventListener('abort', fired.handler)
@@ -126,7 +126,7 @@ describe('Timeout lifecycle', () => {
 		expect(fired.count).toBe(0)
 	})
 
-	it('repeated start leaves one observable expiry event', async () => {
+	it('leaves one observable expiry event after repeated start calls', async () => {
 		const timeout = new Timeout({ ms: MS })
 		const fired = createRecorder<readonly []>()
 		timeout.signal.addEventListener('abort', fired.handler)
@@ -138,7 +138,7 @@ describe('Timeout lifecycle', () => {
 		expect(fired.count).toBe(1)
 	})
 
-	it('a later start replaces the prior deadline window', async () => {
+	it('replaces the prior deadline window on a later start', async () => {
 		const timeout = new Timeout({ ms: 50 })
 
 		timeout.start()
@@ -154,7 +154,7 @@ describe('Timeout lifecycle', () => {
 		expect(performance.now() - restarted).toBeGreaterThanOrEqual(40)
 	})
 
-	it('start after expiry swaps a fresh signal and expires again', async () => {
+	it('swaps a fresh signal and expires again on start after expiry', async () => {
 		const timeout = new Timeout({ ms: MS })
 
 		timeout.start()
@@ -173,7 +173,7 @@ describe('Timeout lifecycle', () => {
 		expect(timeout.signal.aborted).toBe(true)
 	})
 
-	it('clear after expiry swaps a fresh non-aborted signal', async () => {
+	it('swaps a fresh non-aborted signal on clear after expiry', async () => {
 		const timeout = new Timeout({ ms: MS })
 
 		timeout.start()
@@ -204,7 +204,7 @@ describe('Timeout lifecycle', () => {
 })
 
 describe('Timeout parent lifecycle', () => {
-	it('parent abort while armed clears without aborting the timeout signal', async () => {
+	it('clears without aborting the timeout signal when the parent aborts while armed', async () => {
 		const parent = new AbortController()
 		const timeout = new Timeout({ ms: MS, signal: parent.signal })
 		const signal = timeout.signal
@@ -221,7 +221,7 @@ describe('Timeout parent lifecycle', () => {
 		expect(fired.count).toBe(0)
 	})
 
-	it('clearing a parented handle that never armed leaves a later parent abort inert', async () => {
+	it('leaves a later parent abort inert after clearing an unarmed parented handle', async () => {
 		const parent = new AbortController()
 		const timeout = new Timeout({ ms: MS, signal: parent.signal })
 		const signal = timeout.signal
@@ -237,7 +237,7 @@ describe('Timeout parent lifecycle', () => {
 		expect(timeout.signal.aborted).toBe(false)
 	})
 
-	it('parent abort after expiry does not reset a legitimate expiry', async () => {
+	it('preserves a legitimate expiry when the parent aborts afterward', async () => {
 		const parent = new AbortController()
 		const timeout = new Timeout({ ms: MS, signal: parent.signal })
 
@@ -279,7 +279,7 @@ describe('Timeout parent lifecycle', () => {
 		expect(timeout.expired).toBe(false)
 	})
 
-	it('idle parent abort is inert and makes later start a no-op', async () => {
+	it('ignores an idle parent abort and makes later start a no-op', async () => {
 		const parent = new AbortController()
 		const timeout = new Timeout({ ms: MS, signal: parent.signal })
 		const signal = timeout.signal
@@ -296,7 +296,7 @@ describe('Timeout parent lifecycle', () => {
 		expect(timeout.signal.aborted).toBe(false)
 	})
 
-	it('parented start and clear churn remains inert after the parent aborts', async () => {
+	it('remains inert after parent abort following start and clear churn', async () => {
 		const parent = new AbortController()
 		const timeout = new Timeout({ ms: MS, signal: parent.signal })
 

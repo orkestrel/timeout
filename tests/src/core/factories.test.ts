@@ -33,7 +33,7 @@ describe('createTimeout', () => {
 		expect(timeout.id).toBe('deadline-9')
 	})
 
-	it('createTimeout returns a TimeoutInterface', () => {
+	it('types the created handle as TimeoutInterface', () => {
 		expectTypeOf(createTimeout({ ms: MS })).toEqualTypeOf<TimeoutInterface>()
 	})
 
