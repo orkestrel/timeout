@@ -1,5 +1,5 @@
 import type { TimeoutInterface, TimeoutOptions } from '@src/core'
-import { MAX_TIMEOUT_MS, Timeout } from '@src/core'
+import { isTimeoutError, MAX_TIMEOUT_MS, Timeout } from '@src/core'
 import { isContractError } from '@orkestrel/contract'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { captureError, createRecorder, waitForDelay } from '@orkestrel/test'
@@ -200,6 +200,63 @@ describe('Timeout lifecycle', () => {
 		await waitForDelay(WAIT_MS)
 		expect(timeout.signal).toBe(initial)
 		expect(initial.aborted).toBe(true)
+	})
+})
+
+describe('Timeout expiry reason', () => {
+	it('aborts with a TimeoutError holding the explicit id and ms', async () => {
+		const timeout = new Timeout({ id: 'request-deadline', ms: MS })
+
+		timeout.start()
+		await waitForDelay(WAIT_MS)
+		const reason: unknown = timeout.signal.reason
+
+		expect(isTimeoutError(reason)).toBe(true)
+		if (!isTimeoutError(reason)) throw new Error('Expected a TimeoutError reason')
+		expect(reason.context).toStrictEqual({ id: 'request-deadline', ms: MS })
+	})
+
+	it('aborts with a TimeoutError holding the generated id', async () => {
+		const timeout = new Timeout({ ms: MS })
+
+		timeout.start()
+		await waitForDelay(WAIT_MS)
+		const reason: unknown = timeout.signal.reason
+
+		expect(isTimeoutError(reason)).toBe(true)
+		if (!isTimeoutError(reason)) throw new Error('Expected a TimeoutError reason')
+		expect(reason.context).toStrictEqual({ id: timeout.id, ms: MS })
+	})
+
+	it('aborts with an Error coded expire under the fixed message', async () => {
+		const timeout = new Timeout({ id: 'request-deadline', ms: MS })
+
+		timeout.start()
+		await waitForDelay(WAIT_MS)
+		const reason: unknown = timeout.signal.reason
+
+		expect(reason).toBeInstanceOf(Error)
+		expect(reason).toMatchObject({
+			name: 'TimeoutError',
+			code: 'expire',
+			message: 'timeout reached its deadline',
+		})
+	})
+
+	it('aborts a restarted signal with a fresh TimeoutError', async () => {
+		const timeout = new Timeout({ id: 'request-deadline', ms: MS })
+
+		timeout.start()
+		await waitForDelay(WAIT_MS)
+		const first = timeout.signal
+		timeout.start()
+		await waitForDelay(WAIT_MS)
+		const second = timeout.signal
+
+		expect(second).not.toBe(first)
+		expect(isTimeoutError(first.reason)).toBe(true)
+		expect(isTimeoutError(second.reason)).toBe(true)
+		expect(second.reason).not.toBe(first.reason)
 	})
 })
 

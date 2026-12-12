@@ -38,8 +38,9 @@ export interface TimeoutInterface {
 	readonly ms: number
 	/**
 	 * Holds the native signal that aborts once when the current deadline
-	 * expires. A `start()` or `clear()` call after an expiry installs a fresh
-	 * signal, so a caller holding an earlier reference keeps the aborted one.
+	 * expires, with a `TimeoutError` reason coded `'expire'` holding `{ id, ms }`.
+	 * A `start()` or `clear()` call after an expiry installs a fresh signal, so a
+	 * caller holding an earlier reference keeps the aborted one.
 	 */
 	readonly signal: AbortSignal
 	/** Reports whether the owned signal has aborted, derived directly from that signal. */
@@ -66,4 +67,51 @@ export interface TimeoutInterface {
 	 * @returns Nothing
 	 */
 	clear(): void
+}
+
+/**
+ * Represents the machine-readable condition a `TimeoutError` reports: `'expire'`, the deadline elapsed.
+ *
+ * @example
+ * ```ts
+ * const code: TimeoutCode = 'expire'
+ * ```
+ */
+export type TimeoutCode = 'expire'
+
+/**
+ * Represents the readings a `TimeoutError` carries: the expired timeout's trace `id` and its
+ * deadline `ms`.
+ *
+ * @example
+ * ```ts
+ * const context: TimeoutErrorContext = { id: 'request', ms: 5_000 }
+ * ```
+ */
+export interface TimeoutErrorContext {
+	/** Holds the expired timeout's trace label. */
+	readonly id: string
+	/** Holds the deadline in milliseconds that elapsed. */
+	readonly ms: number
+}
+
+/**
+ * Represents the construction options for a `TimeoutError`.
+ *
+ * @remarks
+ * `code` names the condition, `context` holds the expired timeout's readings, and `cause` is an
+ * optional underlying failure forwarded to the native `Error` `cause`.
+ *
+ * @example
+ * ```ts
+ * const options: TimeoutErrorOptions = { code: 'expire', context: { id: 'request', ms: 5_000 } }
+ * ```
+ */
+export interface TimeoutErrorOptions {
+	/** Holds the machine-readable condition. */
+	readonly code: TimeoutCode
+	/** Holds the expired timeout's readings. */
+	readonly context: TimeoutErrorContext
+	/** Holds the optional underlying failure. */
+	readonly cause?: unknown
 }

@@ -1,4 +1,5 @@
 import type { TimeoutInterface, TimeoutOptions } from './types.js'
+import { TimeoutError } from './errors.js'
 import { validateTimeoutOptions } from './helpers.js'
 
 /**
@@ -7,7 +8,8 @@ import { validateTimeoutOptions } from './helpers.js'
  *
  * @remarks
  * `start()` arms or replaces the current deadline. Expiry sets `expired` and
- * aborts the current signal once. `clear()` cancels without aborting and resets
+ * aborts the current signal once, with a fresh {@link TimeoutError} reason coded
+ * `'expire'` holding the timeout's `id` and `ms`. `clear()` cancels without aborting and resets
  * `expired`. Starting or clearing after expiry installs a fresh signal. A parent
  * abort deliberately clears the timeout without aborting its signal; once the
  * parent has aborted, later starts are inert.
@@ -74,7 +76,12 @@ export class Timeout implements TimeoutInterface {
 		this.#handle = setTimeout(() => {
 			this.#handle = undefined
 			this.#detach()
-			this.#controller.abort()
+			this.#controller.abort(
+				new TimeoutError('timeout reached its deadline', {
+					code: 'expire',
+					context: { id: this.#id, ms: this.#ms },
+				}),
+			)
 		}, this.#ms)
 	}
 
