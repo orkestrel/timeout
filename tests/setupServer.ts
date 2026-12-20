@@ -361,6 +361,14 @@ export async function collectTimeoutCases(): Promise<readonly MatrixCase[]> {
 	return cases
 }
 
+const started: { promise: Promise<readonly MatrixCase[]> | undefined } = { promise: undefined }
+
+/** Starts `collectTimeoutCases` on first call and returns the same promise to later callers. */
+export function startTimeoutCases(): Promise<readonly MatrixCase[]> {
+	started.promise ??= collectTimeoutCases()
+	return started.promise
+}
+
 /** Builds sequential `StateScenario` rows verifying `Timeout` lifecycle transitions, including `zeroMs` and `abortedParent`. */
 export function buildTimeoutScenarios(): ReadonlyArray<
 	StateScenario<TimeoutLifecycleState, TimeoutLifecycleEvent, TimeoutScenarioContext>

@@ -1,6 +1,7 @@
 import {
 	executeScenarios,
 	filterMatrixDistinct,
+	type MatrixCase,
 	renderMatrixFindings,
 	scanMatrix,
 	scanMatrixCases,
@@ -10,13 +11,13 @@ import {
 	scanMatrixTransitions,
 	scanMatrixUnlisted,
 } from '@orkestrel/test'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
 	buildTimeoutNegativeControls,
 	buildTimeoutScenarios,
-	collectTimeoutCases,
 	createTimeoutScenarioContext,
 	readTimeoutMatrix,
+	startTimeoutCases,
 	TIMEOUT_MATRIX_EVENTS,
 	TIMEOUT_MATRIX_GUARDS,
 	TIMEOUT_MATRIX_INITIAL,
@@ -26,6 +27,12 @@ import {
 } from '../../setupServer.js'
 
 describe('Timeout decision and transition matrix', () => {
+	const observed: { cases: readonly MatrixCase[] } = { cases: [] }
+
+	beforeAll(async () => {
+		observed.cases = Object.freeze(await startTimeoutCases())
+	}, 60_000)
+
 	const matrix = readTimeoutMatrix()
 
 	it('passes structural and static pairwise conflict checks', () => {
@@ -54,7 +61,7 @@ describe('Timeout decision and transition matrix', () => {
 	})
 
 	it('matches real observed Timeout executions with zero silent or idle rows', async () => {
-		const rawCases = await collectTimeoutCases()
+		const rawCases = observed.cases
 		const distinct = filterMatrixDistinct(rawCases)
 		const subjects = distinct.map(({ subject }) => subject)
 
@@ -82,6 +89,11 @@ describe('Timeout decision and transition matrix', () => {
 describe('Timeout matrix planted negative controls', () => {
 	const matrix = readTimeoutMatrix()
 	const controls = buildTimeoutNegativeControls(matrix)
+	const observed: { cases: readonly MatrixCase[] } = { cases: [] }
+
+	beforeAll(async () => {
+		observed.cases = Object.freeze(await startTimeoutCases())
+	}, 60_000)
 
 	it('catches a planted pairwise conflict through scanMatrix', () => {
 		const findings = scanMatrix(controls.conflict)
@@ -132,7 +144,7 @@ describe('Timeout matrix planted negative controls', () => {
 	})
 
 	it('catches a dropped row and mismatched observation through scanMatrixCases and scanMatrixSilent', async () => {
-		const distinct = filterMatrixDistinct(await collectTimeoutCases())
+		const distinct = filterMatrixDistinct(observed.cases)
 		const subjects = distinct.map(({ subject }) => subject)
 
 		const droppedCases = scanMatrixCases(controls.droppedRow, distinct, 'today')
@@ -150,7 +162,7 @@ describe('Timeout matrix planted negative controls', () => {
 	})
 
 	it('catches an unreached row through scanMatrixIdle', async () => {
-		const distinct = filterMatrixDistinct(await collectTimeoutCases())
+		const distinct = filterMatrixDistinct(observed.cases)
 		const partialSubjects = distinct
 			.map(({ subject }) => subject)
 			.filter((subject) => subject.zeroMs !== true)
